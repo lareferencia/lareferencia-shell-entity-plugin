@@ -38,7 +38,6 @@ import org.lareferencia.core.entity.services.EntityDataService;
 import org.lareferencia.core.entity.services.EntityLoadingMonitorService;
 import org.lareferencia.core.entity.workers.EntityIndexingWorker;
 import org.lareferencia.core.entity.workers.EntityIndexingRunningContext;
-import org.lareferencia.core.worker.IWorker;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -181,7 +180,7 @@ public class EntityIndexingCommands {
             logger.error("Invalid indexer name: " + indexerName + ", valid ones are: " + indexersFlatList);
         } else {
 
-			IWorker<EntityIndexingRunningContext> worker = null;
+			EntityIndexingWorker worker = null;
 
 			try {
 
@@ -191,7 +190,7 @@ public class EntityIndexingCommands {
 				// reset monitor
 				entityMonitorService.reset();
 
-				worker = (IWorker<EntityIndexingRunningContext>) applicationContext.getBean(EntityIndexingWorker.class);
+				worker = applicationContext.getBean(EntityIndexingWorker.class);
 
 				EntityIndexingRunningContext runningContext = new EntityIndexingRunningContext(configFileFullPath, indexerName);
 				runningContext.setDeleteMode(false);
@@ -226,13 +225,13 @@ public class EntityIndexingCommands {
 				// write to JSON
 				entityMonitorService.writeToJSON(indexerName);
 
-				worker.stop();
-
 			} catch (Exception e) {
-				System.out.println("Error running indexing process. ) "  + e.getMessage() );
-				e.printStackTrace();
-
+				throw new IllegalStateException("Entity indexing failed: " + e.getMessage(), e);
+			} finally {
 				if (worker != null) worker.stop();
+			}
+			if (worker.getExecutionFailure() != null) {
+				throw new IllegalStateException(entityMonitorService.indexingReport() + "\n" + worker.getExecutionFailure());
 			}
         }
 
